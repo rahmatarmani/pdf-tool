@@ -1,196 +1,148 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Free PDF Toolkit</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <style>
-    body{font-family:system-ui,Arial,Helvetica,sans-serif;background:#f5f5f5;margin:0;padding:1rem}
-    h2{margin-top:0;font-size:1.1rem}
-    .box{background:#fff;border:1px solid #ddd;border-radius:6px;padding:1rem;margin-bottom:1rem}
-    button{cursor:pointer;padding:.4rem .8rem;margin-right:.4rem;border:none;border-radius:4px;color:#fff}
-    .blue{background:#007bff}.green{background:#28a745}.orange{background:#fd7e14}
-    .purple{background:#6f42c1}.pink{background:#e83e8c}.yellow{background:#ffc107;color:#000}
-    #downloadArea{margin-top:1rem;display:none}
-    #downloadArea a{background:#212529;color:#fff;padding:.6rem 1rem;text-decoration:none;border-radius:4px}
-    .prog{font-size:.8rem;color:#555;margin-top:.3rem}
-  </style>
-</head>
-<body>
-  <h1>Free PDF Toolkit (100% Client-Side)</h1>
+<!-- ---------- libraries ---------- -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.min.js"></script>
 
-  <!-- 1) PDF → Office -->
-  <div class="box">
-    <h2>PDF → Microsoft Office</h2>
-    <input type="file" id="pdfOffice" accept=".pdf"><br>
-    <button class="blue" onclick="pdfToDocx()">Word</button>
-    <button class="green" onclick="pdfToXlsx()">Excel</button>
-    <button class="orange" onclick="pdfToPptx()">PowerPoint</button>
-    <div class="prog" id="p1"></div>
-  </div>
+<!-- ---------- your logic ---------- -->
+<script>
+  const $ = id => document.getElementById(id);
+  function prog(box, txt){ $(box).textContent = txt; }
+  function download(blob, name){
+    const url = URL.createObjectURL(blob);
+    $('dl').href = url;
+    $('dl').download = name;
+    $('downloadArea').style.display = 'block';
+    prog('p1',''); prog('p2',''); prog('p3',''); prog('p4','');
+  }
 
-  <!-- 2) Images → PDF -->
-  <div class="box">
-    <h2>Images → PDF</h2>
-    <input type="file" id="imgIn" multiple accept="image/*"><br>
-    <button class="purple" onclick="imgsToPdf()">Create PDF</button>
-    <div class="prog" id="p2"></div>
-  </div>
-
-  <!-- 3) Merge / Split -->
-  <div class="box">
-    <h2>Merge / Split PDF</h2>
-    <input type="file" id="manip" multiple accept=".pdf"><br>
-    <button class="pink" onclick="mergePdfs()">Merge</button>
-    <button class="pink" onclick="splitPdfs()">Split (1 page each)</button>
-    <div class="prog" id="p3"></div>
-  </div>
-
-  <!-- 4) Compress -->
-  <div class="box">
-    <h2>Compress PDF</h2>
-    <input type="file" id="comp" accept=".pdf"><br>
-    <button class="yellow" onclick="compressPdf()">Compress</button>
-    <div class="prog" id="p4"></div>
-  </div>
-
-  <!-- Download link appears here -->
-  <div id="downloadArea"><a id="dl">Download Result</a></div>
-
-  <!-- only two external libs (both free) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script>
-    /* ---------- helpers ---------- */
-    const $ = id => document.getElementById(id);
-    function prog(box, txt){ $(box).textContent = txt; }
-    function download(blob, name){
-      const url = URL.createObjectURL(blob);
-      $('dl').href = url;
-      $('dl').download = name;
-      $('downloadArea').style.display = 'block';
-      prog('p1',''); prog('p2',''); prog('p3',''); prog('p4','');
-    }
-
-    /* ---------- 1) PDF → Word ---------- */
-    async function pdfToDocx(){
-      const file = $('pdfOffice').files[0];
-      if(!file){ alert('Pick a PDF'); return; }
-      prog('p1','Extracting text…');
-      const txt = await extractText(await file.arrayBuffer());
-      const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  /* 1) PDF → Word */
+  async function pdfToDocx(){
+    const file = $('pdfOffice').files[0];
+    if(!file){ alert('Pick a PDF'); return; }
+    prog('p1','Extracting text…');
+    const txt = await extractText(await file.arrayBuffer());
+    const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body><w:p><w:r><w:t>${txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</w:t></w:r></w:p></w:body>
 </w:document>`;
-      const zip = await JSZip().file('word/document.xml',xml).file('[Content_Types].xml','…').generateAsync({type:'blob'});
-      download(zip, file.name.replace('.pdf','.docx'));
-      prog('p1','Done ✔');
+    const zip = await new JSZip()
+      .file('word/document.xml', xml)
+      .file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+      .file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+      .generateAsync({type:'blob'});
+    download(zip, file.name.replace('.pdf','.docx'));
+    prog('p1','Done ✔');
+  }
+  async function extractText(buf){
+    const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+    let out='';
+    for(let i=1;i<=pdf.numPages;i++){
+      const page = await pdf.getPage(i);
+      const text = await page.getTextContent();
+      out += text.items.map(x=>x.str).join(' ') + '\n';
     }
-    async function extractText(buf){
-      const pdf = await pdfjsLib.getDocument({data:buf}).promise;
-      let out='';
-      for(let i=1;i<=pdf.numPages;i++){
-        const page = await pdf.getPage(i);
-        const text = await page.getTextContent();
-        out += text.items.map(x=>x.str).join(' ') + '\n';
-      }
-      return out;
+    return out;
+  }
+
+  /* 2) PDF → Excel */
+  async function pdfToXlsx(){
+    const file = $('pdfOffice').files[0];
+    if(!file){ alert('Pick a PDF'); return; }
+    prog('p1','Building sheet…');
+    const txt = await extractText(await file.arrayBuffer());
+    const rows = txt.split('\n').map(r=>[r]);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    const blob = new Blob([XLSX.write(wb, {bookType:'xlsx', type:'array'})], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    download(blob, file.name.replace('.pdf','.xlsx'));
+    prog('p1','Done ✔');
+  }
+
+  /* 3) PDF → PowerPoint */
+  async function pdfToPptx(){
+    const file = $('pdfOffice').files[0];
+    if(!file){ alert('Pick a PDF'); return; }
+    prog('p1','Rendering slides…');
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+    const pres = new PptxGenJS();
+    for(let i=1;i<=Math.min(pdf.numPages,50);i++){
+      const page = await pdf.getPage(i);
+      const viewport=page.getViewport({scale:0.4});
+      const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+      canvas.height=viewport.height; canvas.width=viewport.width;
+      await page.render({canvasContext:ctx, viewport}).promise;
+      const slide = pres.addSlide();
+      slide.addImage({data:canvas.toDataURL('image/png'), x:0, y:0, w:'100%', h:'100%'});
     }
-    /* ---------- 2) PDF → Excel ---------- */
-    async function pdfToXlsx(){
-      const file = $('pdfOffice').files[0];
-      if(!file){ alert('Pick a PDF'); return; }
-      prog('p1','Building sheet…');
-      const txt = await extractText(await file.arrayBuffer());
-      const rows = txt.split('\n').map(r=>[r]);
-      const ws = XLSX.utils.aoa_to_sheet(rows);
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-      const blob = new Blob([XLSX.write(wb, {bookType:'xlsx', type:'array'})], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-      download(blob, file.name.replace('.pdf','.xlsx'));
-      prog('p1','Done ✔');
+    const blob = await pres.write('blob');
+    download(blob, file.name.replace('.pdf','.pptx'));
+    prog('p1','Done ✔');
+  }
+
+  /* 4) Images → PDF */
+  async function imgsToPdf(){
+    const files = Array.from($('imgIn').files);
+    if(!files.length){ alert('Pick images'); return; }
+    prog('p2','Creating PDF…');
+    const pdfDoc = await PDFLib.PDFDocument.create();
+    for(const file of files){
+      const bytes = await file.arrayBuffer();
+      let img; if(file.type==='image/png') img=await pdfDoc.embedPng(bytes); else img=await pdfDoc.embedJpg(bytes);
+      const page = pdfDoc.addPage([img.width, img.height]);
+      page.drawImage(img, {x:0, y:0, width:img.width, height:img.height});
     }
-    /* ---------- 3) PDF → PowerPoint ---------- */
-    async function pdfToPptx(){
-      const file = $('pdfOffice').files[0];
-      if(!file){ alert('Pick a PDF'); return; }
-      prog('p1','Rendering slides…');
-      const buf = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({data:buf}).promise;
-      const pres = new PptxGenJS();
-      for(let i=1;i<=Math.min(pdf.numPages,50);i++){
-        const page = await pdf.getPage(i);
-        const viewport=page.getViewport({scale:0.4});
-        const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
-        canvas.height=viewport.height; canvas.width=viewport.width;
-        await page.render({canvasContext:ctx, viewport}).promise;
-        const slide = pres.addSlide();
-        slide.addImage({data:canvas.toDataURL('image/png'), x:0, y:0, w:'100%', h:'100%'});
-      }
-      const blob = await pres.write('blob');
-      download(blob, file.name.replace('.pdf','.pptx'));
-      prog('p1','Done ✔');
-    }
-    /* ---------- 4) Images → PDF ---------- */
-    async function imgsToPdf(){
-      const files = Array.from($('imgIn').files);
-      if(!files.length){ alert('Pick images'); return; }
-      prog('p2','Building PDF…');
-      const pdfDoc = await PDFLib.PDFDocument.create();
-      for(const file of files){
-        const bytes = await file.arrayBuffer();
-        let img; if(file.type==='image/png') img=await pdfDoc.embedPng(bytes); else img=await pdfDoc.embedJpg(bytes);
-        const page = pdfDoc.addPage([img.width, img.height]);
-        page.drawImage(img, {x:0, y:0, width:img.width, height:img.height});
-      }
-      const pdfBytes = await pdfDoc.save();
-      download(new Blob([pdfBytes], {type:'application/pdf'}), 'images.pdf');
-      prog('p2','Done ✔');
-    }
-    /* ---------- 5) Merge ---------- */
-    async function mergePdfs(){
-      const files = Array.from($('manip').files);
-      if(files.length<2){ alert('Pick ≥2 PDFs'); return; }
-      prog('p3','Merging…');
-      const merged = await PDFLib.PDFDocument.create();
-      for(const file of files){
-        const bytes = await file.arrayBuffer();
-        const doc = await PDFLib.PDFDocument.load(bytes);
-        const pages = await merged.copyPages(doc, doc.getPageIndices());
-        pages.forEach(p=>merged.addPage(p));
-      }
-      const bytes = await merged.save();
-      download(new Blob([bytes], {type:'application/pdf'}), 'merged.pdf');
-      prog('p3','Done ✔');
-    }
-    /* ---------- 6) Split ---------- */
-    async function splitPdfs(){
-      const file = $('manip').files[0];
-      if(!file){ alert('Pick 1 PDF'); return; }
-      prog('p3','Splitting…');
+    const pdfBytes = await pdfDoc.save();
+    download(new Blob([pdfBytes], {type:'application/pdf'}), 'images.pdf');
+    prog('p2','Done ✔');
+  }
+
+  /* 5) Merge */
+  async function mergePdfs(){
+    const files = Array.from($('manip').files);
+    if(files.length<2){ alert('Pick ≥2 PDFs'); return; }
+    prog('p3','Merging…');
+    const merged = await PDFLib.PDFDocument.create();
+    for(const file of files){
       const bytes = await file.arrayBuffer();
       const doc = await PDFLib.PDFDocument.load(bytes);
-      const num = doc.getPageCount();
-      for(let i=0;i<num;i++){
-        const newPdf = await PDFLib.PDFDocument.create();
-        const [page] = await newPdf.copyPages(doc, [i]);
-        newPdf.addPage(page);
-        const b = await newPdf.save();
-        download(new Blob([b], {type:'application/pdf'}), `page_${i+1}.pdf`);
-      }
-      prog('p3','Done ✔');
+      const pages = await merged.copyPages(doc, doc.getPageIndices());
+      pages.forEach(p=>merged.addPage(p));
     }
-    /* ---------- 7) Compress ---------- */
-    async function compressPdf(){
-      const file = $('comp').files[0];
-      if(!file){ alert('Pick a PDF'); return; }
-      prog('p4','Compressing…');
-      const bytes = await file.arrayBuffer();
-      const doc = await PDFLib.PDFDocument.load(bytes);
-      // simple re-save; pdf-lib already drops unused objects
-      const out = await doc.save({useObjectStreams:true});
-      download(new Blob([out], {type:'application/pdf'}), 'compressed.pdf');
-      prog('p4','Done ✔');
+    const bytes = await merged.save();
+    download(new Blob([bytes], {type:'application/pdf'}), 'merged.pdf');
+    prog('p3','Done ✔');
+  }
+
+  /* 6) Split */
+  async function splitPdfs(){
+    const file = $('manip').files[0];
+    if(!file){ alert('Pick 1 PDF'); return; }
+    prog('p3','Splitting…');
+    const bytes = await file.arrayBuffer();
+    const doc = await PDFLib.PDFDocument.load(bytes);
+    const num = doc.getPageCount();
+    for(let i=0;i<num;i++){
+      const newPdf = await PDFLib.PDFDocument.create();
+      const [page] = await newPdf.copyPages(doc, [i]);
+      newPdf.addPage(page);
+      const b = await newPdf.save();
+      download(new Blob([b], {type:'application/pdf'}), `page_${i+1}.pdf`);
     }
-  </script>
-</body>
-</html>
+    prog('p3','Done ✔');
+  }
+
+  /* 7) Compress */
+  async function compressPdf(){
+    const file = $('comp').files[0];
+    if(!file){ alert('Pick a PDF'); return; }
+    prog('p4','Compressing…');
+    const bytes = await file.arrayBuffer();
+    const doc = await PDFLib.PDFDocument.load(bytes);
+    const out = await doc.save({useObjectStreams:true});
+    download(new Blob([out], {type:'application/pdf'}), 'compressed.pdf');
+    prog('p4','Done ✔');
+  }
+</script>
